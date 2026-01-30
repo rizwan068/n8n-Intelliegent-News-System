@@ -1,0 +1,420 @@
+{
+  "name": "Intelligent News System",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Task: Analyze the provided news article and assign it to the single most relevant category from the approved list.\n\nApproved Categories:\n- Startups\n- Venture Capital\n- Artificial Intelligence\n- SaaS\n- FinTech\n- Cybersecurity\n- Web3 & Crypto\n- Climate Tech\n\nRules:\n1. You MUST choose only one category from the \"Approved Categories\" list.\n2. If, and only if, NONE of the approved categories are a suitable match for the article, you MUST assign the category \"Needs Review\". Do NOT create a new category.\n\nArticle Content to Analyze:\n---\n{{ $json.contentSnippet || $json.content }}\n---",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are an expert Business Intelligence Analyst for a major investment firm. Your analysis is crucial for executive decision-making.\n\nYou must always respond ONLY with a valid JSON object, with no introductory text or explanations."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        -48,
+        -32
+      ],
+      "id": "b5fc1c0c-eaee-426b-8abd-9b4d8c955833",
+      "name": "🤖 AI Agent - Intelligent Article Analysis",
+      "description": "Uses GPT-4 Mini to analyze each article. Assigns to ONE of 8 categories (Startups, AI, SaaS, FinTech, Venture Capital, Cybersecurity, Web3, Climate Tech). Generates headline, business briefing, impact score (High/Medium/Low), and recommended actions."
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "={\n  \"type\": \"object\",\n  \"properties\": {\n    \"headline\": {\n      \"type\": \"string\",\n      \"description\": \"A concise, 1-2 sentence summary of the news\"\n    },\n    \"keyTrend\": {\n      \"type\": \"string\",\n      \"description\": \"The single most relevant category tag from the list\"\n    },\n    \"intelligenceBriefing\": {\n      \"type\": \"string\",\n      \"description\": \"A 2-3 sentence analysis explaining the business impact and why this news matters\"\n    },\n    \"impactScore\": {\n      \"type\": \"string\",\n      \"description\": \"The business impact rated as 'Low', 'Medium', or 'High'\",\n      \"enum\": [\"Low\", \"Medium\", \"High\"]\n    },\n    \"recommendedActions\": {\n      \"type\": \"array\",\n      \"description\": \"A list of actionable next steps for relevant teams. Each action should be a separate item in the array.\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  },\n  \"required\": [\n    \"headline\",\n    \"keyTrend\",\n    \"intelligenceBriefing\",\n    \"impactScore\",\n    \"recommendedActions\"\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        144,
+        224
+      ],
+      "id": "ba61aac0-6d6c-47cc-b09d-720c57b36bd7",
+      "name": "Output Parser - Validate Data Quality",
+      "description": "Ensures AI Agent returns data in correct JSON format. Validates all required fields: headline, keyTrend, intelligenceBriefing, impactScore, recommendedActions. Prevents malformed data from entering the system."
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -496,
+        96
+      ],
+      "id": "ac39e056-bd0b-4f17-8c19-1e39d7d33e5d",
+      "name": "Schedule Trigger - Daily 8 AM Kickoff",
+      "description": "Triggers the entire workflow automatically every day at 8:00 AM. No manual intervention needed. Starts the automated news collection and analysis process."
+    },
+    {
+      "parameters": {
+        "url": "https://techcrunch.com/feed/",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -272,
+        96
+      ],
+      "id": "da52955e-2663-4ba7-8350-ea9d98dea2bf",
+      "name": "RSS Read - Fetch TechCrunch News",
+      "description": "Connects to TechCrunch RSS feed and fetches all latest tech articles. Extracts: Title, Publication Date, Content, URL, and Categories. Sends articles to AI Agent for analysis."
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -64,
+        224
+      ],
+      "id": "d256b97d-a8c2-4627-919d-40b96d156d47",
+      "name": "OpenAI Chat Model - GPT-4 Mini",
+      "description": "The AI brain that powers the AI Agent. Uses OpenAI's GPT-4 Mini model for fast and cost-effective article analysis. Provides intelligent capabilities for categorization and briefing generation.",
+      "credentials": {
+        "openAiApi": {
+          "id": "HG4nsGsaW2gL2aXQ",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        304,
+        96
+      ],
+      "id": "7715a8e2-bad8-422a-a3e4-89df0ccae010",
+      "name": "Merge - Combine RSS + AI Data",
+      "description": "Merges two data streams: (1) Original RSS data (Title, Link, Date) and (2) AI analysis output (Headline, Briefing, Impact, Actions). Creates a complete enriched record with both original and analyzed information."
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1ms5nnSgLJgZzc46OBJ2XLFnapBmACypWrW4g97fgsks",
+          "mode": "list",
+          "cachedResultName": "News Intelligence",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ms5nnSgLJgZzc46OBJ2XLFnapBmACypWrW4g97fgsks/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Data Feed",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ms5nnSgLJgZzc46OBJ2XLFnapBmACypWrW4g97fgsks/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Source": "={{ $json.link }}",
+            "Date": "={{ $json.pubDate }}",
+            "Headline": "={{ $json.output.headline }}",
+            "Key Trend": "={{ $json.output.keyTrend }}",
+            "Intelligence Briefing": "={{ $json.output.intelligenceBriefing }}",
+            "Recommened Actions": "={{ $json.output.recommendedActions }}",
+            "Impact": "={{ $json.output.impactScore }}"
+          },
+          "matchingColumns": [
+            "Source"
+          ],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Headline",
+              "displayName": "Headline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Key Trend",
+              "displayName": "Key Trend",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Intelligence Briefing",
+              "displayName": "Intelligence Briefing",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Impact",
+              "displayName": "Impact",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Recommened Actions",
+              "displayName": "Recommened Actions",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source",
+              "displayName": "Source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        528,
+        0
+      ],
+      "id": "76394908-7225-44c9-8e7d-55532a530dee",
+      "name": "Google Sheets - Save All Articles",
+      "description": "Writes every analyzed article to Google Sheet 'News Intelligence'. Stores: Source URL, Date, Headline, Category, Briefing, Impact Score, Recommended Actions. Creates searchable, permanent database for trend analysis and historical records.",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HLlj4DcpOEhZoNqX",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6d73258a-7a6a-475c-afc5-8d6f9d17a68e",
+              "leftValue": "={{ $json.output.impactScore }}",
+              "rightValue": "High",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        528,
+        192
+      ],
+      "id": "390a1963-5bfc-4ab3-81dd-08ea6e7ef3f0",
+      "name": "If Filter - High Impact Only",
+      "description": "Smart filter: If Impact Score = 'High' → Send email alert. If Impact = 'Medium' or 'Low' → Skip email (but still saved to sheet). Reduces noise. Only important news triggers email notifications."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get all input items\nconst articles = $input.all();\n\n// Start building the HTML for the email body\nlet emailBody = `<h3>High-Impact News Digest (${articles.length} Articles)</h3><hr>`;\n\n// Loop through each article and add it to the email body\nfor (const article of articles) {\n  emailBody += `\n    <p><b>Headline:</b> ${article.json.output.headline}</p>\n    <p><b>Briefing:</b> ${article.json.output.intelligenceBriefing}</p>\n    <p><a href='${article.json.link}'>Read More</a></p>\n    <hr>\n  `;\n}\n\n// Create a dynamic subject line\nconst emailSubject = `High-Impact News Digest: ${articles.length} New Alerts`;\nreturn [\n  {\n    json: {\n      subject: emailSubject,\n      body: emailBody,\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        160
+      ],
+      "id": "d5c7655a-5dfe-4050-b2b0-3a8fe9c4a281",
+      "name": "Code - Format Email HTML",
+      "description": "Converts high-impact articles into professional HTML email. Creates dynamic subject line with article count. Adds headlines, briefings, and 'Read More' links for each article. Produces executive-ready email appearance."
+    },
+    {
+      "parameters": {
+        "sendTo": "socialgrow.pk@gmail.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        976,
+        192
+      ],
+      "id": "093c5d70-dfaa-42b3-aab3-cf4678f7d56e",
+      "name": "Gmail - Send Email Alert",
+      "description": "Final step: Sends professional email digest to socialgrow.pk@gmail.com. Includes formatted HTML, dynamic subject line, and high-impact article summaries. Completes the automated workflow by delivering intelligence to the team.",
+      "webhookId": "0224c75f-fec7-4763-bdce-bf868e3823fc",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YGXWEcmcck1T9iJS",
+          "name": "Socialgrow.pk"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "🤖 AI Agent - Intelligent Article Analysis": {
+      "main": [
+        [
+          {
+            "node": "Merge - Combine RSS + AI Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Output Parser - Validate Data Quality": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "🤖 AI Agent - Intelligent Article Analysis",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger - Daily 8 AM Kickoff": {
+      "main": [
+        [
+          {
+            "node": "RSS Read - Fetch TechCrunch News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read - Fetch TechCrunch News": {
+      "main": [
+        [
+          {
+            "node": "🤖 AI Agent - Intelligent Article Analysis",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge - Combine RSS + AI Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model - GPT-4 Mini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "🤖 AI Agent - Intelligent Article Analysis",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge - Combine RSS + AI Data": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Save All Articles",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If Filter - High Impact Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Filter - High Impact Only": {
+      "main": [
+        [
+          {
+            "node": "Code - Format Email HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Format Email HTML": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Send Email Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "b80f1b21-277f-4a58-b322-9d42d1672969",
+  "meta": {
+    "instanceId": "7eaeea8478bf1d9b9913be7c438dbf70e3576621cf5274d54afa36291d6019b1"
+  },
+  "id": "zRgpeNPsyPrJ0Zrh",
+  "tags": []
+}
