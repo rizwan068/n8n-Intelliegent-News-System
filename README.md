@@ -1,7 +1,8 @@
 # 📰 Intelligent News System
 
 An automated news intelligence workflow built with n8n that collects, analyzes, and delivers tech news insights using AI-powered categorization and impact assessment.
-
+## Watch Demo Video 
+**Here Is the Link:** [AI Intelligent News System](https://youtu.be/LzP8ouowUV8)
 ## 🌟 Overview
 
 This workflow automates the entire news intelligence pipeline: it fetches the latest tech articles from TechCrunch, uses GPT-4 Mini to analyze each article, categorizes them into business-relevant topics, assesses their impact, and automatically notifies your team about high-priority news.
